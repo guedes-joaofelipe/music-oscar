@@ -25,19 +25,22 @@ function computeArtistKpis(artist) {
   }));
 
   const rated = withAvg.filter((x) => x.avg !== null);
-  let best = [];
-  let worst = [];
 
-  if (rated.length > 0) {
-    const maxAvg = Math.max(...rated.map((x) => x.avg));
-    const minAvg = Math.min(...rated.map((x) => x.avg));
-    best = rated.filter((x) => x.avg === maxAvg).map((x) => x.album);
-    worst = rated.filter((x) => x.avg === minAvg).map((x) => x.album);
+  if (rated.length === 0) {
+    return {
+      bestAlbums: [],
+      worstAlbums: [],
+      albumCount: albums.length,
+      evaluatorCount: evaluators.length,
+    };
   }
 
+  const maxAvg = Math.max(...rated.map((x) => x.avg));
+  const minAvg = Math.min(...rated.map((x) => x.avg));
+
   return {
-    bestAlbums: best,
-    worstAlbums: worst,
+    bestAlbums: rated.filter((x) => x.avg === maxAvg).map((x) => ({ album: x.album, avg: x.avg })),
+    worstAlbums: rated.filter((x) => x.avg === minAvg).map((x) => ({ album: x.album, avg: x.avg })),
     albumCount: albums.length,
     evaluatorCount: evaluators.length,
   };

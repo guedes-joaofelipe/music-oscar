@@ -142,11 +142,20 @@
     window.Covers.applyCoverToImg(img, url);
   }
 
-  function buildKpiAlbumHtml(album, artistSheetName) {
+  function formatAverageRating(avg) {
+    return Number(avg.toFixed(2)).toString();
+  }
+
+  function buildKpiAlbumHtml(entry, artistSheetName) {
+    const album = entry.album;
+    const avgLabel = formatAverageRating(entry.avg);
     return `
       <div class="kpi-album-item">
         <img class="album-thumb" alt="" data-artist="${encodeURIComponent(artistSheetName)}" data-album="${encodeURIComponent(album.rawName)}" width="48" height="48" />
-        <span class="kpi-album-name">${album.rawName}</span>
+        <div class="kpi-album-meta">
+          <span class="kpi-album-name">${album.rawName}</span>
+          <span class="kpi-album-rating">${avgLabel}</span>
+        </div>
       </div>
     `;
   }
