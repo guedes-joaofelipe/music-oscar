@@ -48,12 +48,12 @@ Static site suitable for [GitHub Pages](https://docs.github.com/en/pages). The a
 
 ### One-time GitHub setup
 
-1. Push this repository to GitHub.
+1. Push this repository to GitHub and set the default branch to **`main`**.
 2. Open **Settings → Pages → Build and deployment**.
 3. Set **Source** to **GitHub Actions** (not “Deploy from a branch”).
-4. Push to `main` or `develop` (or run the **Deploy GitHub Pages** workflow manually).
+4. Push to **`main`** (or run the **Deploy GitHub Pages** workflow manually on the `main` branch).
 
-The workflow builds `public/` via `scripts/prepare-pages.mjs` and deploys it. Your site will be published at:
+The workflow runs only for the `main` branch. It builds `public/` via `scripts/prepare-pages.mjs` and deploys it. Your site will be published at:
 
 - **Project site:** `https://<user>.github.io/<repo>/`
 - **User/org site:** `https://<user>.github.io/` (only if the repo is named `<user>.github.io`)

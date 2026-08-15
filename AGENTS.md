@@ -38,5 +38,6 @@ Use `make fetch-covers` to populate `data/images/` from MusicBrainz / Cover Art 
 ## GitHub Pages
 
 - Deploy with the **Deploy GitHub Pages** workflow (`.github/workflows/deploy-pages.yml`).
-- Pages source must be **GitHub Actions** in repo settings.
+- Automatic deploys run on pushes to **`main`**; use **workflow_dispatch** to redeploy manually from `main`.
+- Pages source must be **GitHub Actions** in repo settings (not “Deploy from a branch”).
 - `scripts/prepare-pages.mjs` copies `index.html`, `config.yaml`, `src/`, and `data/` into `public/`; root `.nojekyll` disables Jekyll processing.
