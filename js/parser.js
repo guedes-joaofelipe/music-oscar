@@ -42,6 +42,30 @@ function isSpuriousColumnHeader(label) {
   return /^[A-Z]{1,3}$/.test(label);
 }
 
+function looksLikeTrackList(text) {
+  const t = text.trim();
+  if (!t || t.length > 120) return false;
+  if (/[/|,;]/.test(t)) {
+    const parts = t.split(/[/|,;]+/).map((s) => s.trim()).filter(Boolean);
+    return (
+      parts.length >= 2 &&
+      parts.every((p) => p.length <= 50 && p.split(/\s+/).length <= 5 && !/[.!?]/.test(p))
+    );
+  }
+  if (t.length <= 45 && !/[.!?]/.test(t) && t.split(/\s+/).length <= 4) {
+    return true;
+  }
+  return false;
+}
+
+function setTrackVote(evaluations, evaluator, category, text) {
+  const value = text.trim();
+  if (!value) return;
+  if (!evaluations[evaluator]) evaluations[evaluator] = {};
+  const existing = evaluations[evaluator][category];
+  evaluations[evaluator][category] = existing ? `${existing}, ${value}` : value;
+}
+
 function parseArtistTable(table, categories, warnings) {
   const cols = table.cols.map(columnHeader);
   const evaluators = [];
@@ -100,8 +124,13 @@ function parseArtistTable(table, categories, warnings) {
 
       if (isTextCat) {
         if (typeof ratingVal === "string" && ratingVal.trim()) {
-          if (!current.evaluations[ev.name]) current.evaluations[ev.name] = {};
-          current.evaluations[ev.name][category] = ratingVal.trim();
+          setTrackVote(current.evaluations, ev.name, category, ratingVal);
+        }
+        if (commentVal && String(commentVal).trim()) {
+          const commentText = String(commentVal).trim();
+          if (looksLikeTrackList(commentText)) {
+            setTrackVote(current.evaluations, ev.name, category, commentText);
+          }
         }
       } else if (ratingVal !== null && ratingVal !== undefined && ratingVal !== "") {
         const num = Number(ratingVal);
@@ -118,7 +147,14 @@ function parseArtistTable(table, categories, warnings) {
         commentSources.push({ source: category, text: ratingVal.trim() });
       }
       if (commentVal && String(commentVal).trim()) {
-        commentSources.push({ source: ev.commentIndex ? cols[ev.commentIndex] : "Comment", text: String(commentVal).trim() });
+        const commentText = String(commentVal).trim();
+        const isTrackVoteComment = isTextCat && looksLikeTrackList(commentText);
+        if (!isTrackVoteComment) {
+          commentSources.push({
+            source: ev.commentIndex ? cols[ev.commentIndex] : "Comment",
+            text: commentText,
+          });
+        }
       }
 
       for (const src of commentSources) {
