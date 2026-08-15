@@ -15,7 +15,7 @@ The visitor browses albums in a horizontal carousel sorted by release year and s
 **Acceptance Scenarios**:
 
 1. **Given** an artist with evaluated albums, **When** the artist page loads, **Then** albums appear in the carousel sorted by release year (parsed from sheet album names) and the first album is selected by default.
-2. **Given** the carousel is displayed, **When** the visitor scrolls horizontally, **Then** album covers and names are visible with subtle transition animation.
+2. **Given** the carousel is displayed, **When** the visitor scrolls horizontally, **Then** album covers and names are visible with subtle transition animation; the selected album tile is gently enlarged; all non-selected tiles share the same height (matching the tallest non-selected tile).
 3. **Given** an album cover is not available locally, **When** the carousel renders, **Then** a runtime image URL is attempted from external sources and a fallback placeholder is shown if all sources fail.
 4. **Given** a manual image exists at `data/images/<artist>/<album>.jpg`, **When** the carousel renders, **Then** the local file is used instead of any remote URL.
 5. **Given** the visitor selects a different album in the carousel, **When** selection changes, **Then** the evaluation grid and comments section update to the selected album (KPI cards do not change).
@@ -28,7 +28,8 @@ The visitor browses albums in a horizontal carousel sorted by release year and s
 - **FR-027**: System MUST use runtime URLs for cover art from external sources when no local image exists.
 - **FR-028**: System MUST prefer local images at `data/images/<artist>/<album>.jpg` over any remote URL when the file exists.
 - **FR-029**: System MUST show a fallback placeholder when cover art cannot be resolved.
-- **FR-030**: Carousel MUST show thumbnail-sized covers; selected album MAY show a larger cover in the detail area.
+- **FR-030**: Carousel MUST show thumbnail-sized covers only; there MUST NOT be a separate large cover below the carousel.
+- **FR-031**: The selected carousel item MUST gently enlarge the full tile (container, cover, and label) with transition to indicate the active album.
 
 ## Edge Cases
 

@@ -6,6 +6,8 @@
     warnings: [],
     selectedAlbumIndex: 0,
     selectedEvaluators: new Set(),
+    albumRatingCategory: "",
+    albumRatingArtist: null,
     loading: false,
     lastRouteArtist: undefined,
   };
@@ -137,9 +139,8 @@
     renderNav(null);
   }
 
-  async function renderAlbumCover(img, artistSheetName, album) {
-    const url = await window.Covers.resolveCoverUrl(artistSheetName, album);
-    window.Covers.applyCoverToImg(img, url);
+  function renderAlbumCover(img, artistSheetName, album) {
+    window.Covers.applyCoverToImg(img, artistSheetName, album);
   }
 
   function formatAverageRating(avg) {
@@ -160,16 +161,78 @@
     `;
   }
 
-  async function hydrateImages(root) {
+  function hydrateImages(root) {
     const imgs = root.querySelectorAll("img[data-artist][data-album]");
     for (const img of imgs) {
       const artistSheetName = decodeURIComponent(img.dataset.artist);
       const albumRaw = decodeURIComponent(img.dataset.album);
       const artist = state.data.artists[artistSheetName];
       const album = artist?.albums.find((a) => a.rawName === albumRaw);
-      if (album) await renderAlbumCover(img, artistSheetName, album);
+      if (album) renderAlbumCover(img, artistSheetName, album);
       else img.src = window.Covers.placeholderSvg();
     }
+  }
+
+  function syncCarouselItemHeights(carousel) {
+    if (!carousel) return;
+
+    const unselected = carousel.querySelectorAll(".carousel-item:not(.selected)");
+    unselected.forEach((el) => {
+      el.style.minHeight = "";
+    });
+
+    let maxUnselected = 0;
+    for (const el of unselected) {
+      maxUnselected = Math.max(maxUnselected, el.getBoundingClientRect().height);
+    }
+
+    if (maxUnselected > 0) {
+      const height = `${Math.ceil(maxUnselected)}px`;
+      unselected.forEach((el) => {
+        el.style.minHeight = height;
+      });
+    }
+
+    const selected = carousel.querySelector(".carousel-item.selected");
+    const rowHeight = selected
+      ? Math.max(maxUnselected, selected.getBoundingClientRect().height)
+      : maxUnselected;
+    carousel.style.minHeight = rowHeight > 0 ? `${Math.ceil(rowHeight) + 20}px` : "";
+  }
+
+  function scheduleCarouselHeightSync(carousel) {
+    requestAnimationFrame(() => {
+      syncCarouselItemHeights(carousel);
+      requestAnimationFrame(() => syncCarouselItemHeights(carousel));
+    });
+    carousel.querySelectorAll("img").forEach((img) => {
+      if (!img.complete) {
+        img.addEventListener("load", () => syncCarouselItemHeights(carousel), { once: true });
+      }
+    });
+  }
+
+  function updateCarouselSelection(carousel, selectedIndex) {
+    if (!carousel) return;
+    carousel.querySelectorAll(".carousel-item").forEach((item, i) => {
+      const selected = i === selectedIndex;
+      item.classList.toggle("selected", selected);
+      item.setAttribute("aria-selected", selected ? "true" : "false");
+    });
+    scheduleCarouselHeightSync(carousel);
+  }
+
+  function renderAlbumRatingsChart(artist, sortedAlbums) {
+    const category = state.albumRatingCategory || null;
+    const ratedAlbums = window.Analytics.albumsByAverageRating(
+      { ...artist, albums: sortedAlbums },
+      category
+    );
+    window.Charts.buildAlbumRatingChart(
+      document.getElementById("album-ratings-chart"),
+      ratedAlbums,
+      t("noData", state.lang)
+    );
   }
 
   function renderArtist(sheetName) {
@@ -182,6 +245,11 @@
     els.viewHome.hidden = true;
     els.viewArtist.hidden = false;
     renderNav(sheetName);
+
+    if (state.albumRatingArtist !== sheetName) {
+      state.albumRatingCategory = "";
+      state.albumRatingArtist = sheetName;
+    }
 
     const sortedAlbums = window.Analytics.sortAlbums(artist.albums);
     artist.sortedAlbums = sortedAlbums;
@@ -215,6 +283,24 @@
           <div class="kpi-value">${kpis.evaluatorCount}</div>
         </div>
       </section>
+      <section class="kpi-ratings-section chart-card" aria-label="${t("albumRatingsChart", state.lang)}">
+        <div class="kpi-ratings-header">
+          <h2 class="section-title">${t("albumRatingsChart", state.lang)}</h2>
+          <label class="album-rating-category">
+            <span class="album-rating-category-label">${t("albumRatingsCategory", state.lang)}</span>
+            <select id="album-rating-category" class="album-rating-select" aria-label="${t("albumRatingsCategory", state.lang)}">
+              <option value="">${t("albumRatingsOverall", state.lang)}</option>
+              ${artist.numericCategories
+                .map(
+                  (cat) =>
+                    `<option value="${cat.replace(/"/g, "&quot;")}"${state.albumRatingCategory === cat ? " selected" : ""}>${cat}</option>`
+                )
+                .join("")}
+            </select>
+          </label>
+        </div>
+        <div id="album-ratings-chart"></div>
+      </section>
       <section class="carousel-wrap">
         <h2 class="section-title">${t("albumsSection", state.lang)}</h2>
         <div class="carousel" id="album-carousel" role="listbox" aria-label="${t("albumsSection", state.lang)}"></div>
@@ -223,6 +309,12 @@
     `;
 
     hydrateImages(els.viewArtist);
+
+    document.getElementById("album-rating-category").addEventListener("change", (e) => {
+      state.albumRatingCategory = e.target.value;
+      renderAlbumRatingsChart(artist, sortedAlbums);
+    });
+    renderAlbumRatingsChart(artist, sortedAlbums);
 
     const carousel = document.getElementById("album-carousel");
     sortedAlbums.forEach((album, index) => {
@@ -233,12 +325,15 @@
       btn.setAttribute("aria-selected", index === state.selectedAlbumIndex ? "true" : "false");
       btn.innerHTML = `<img alt="" data-artist="${encodeURIComponent(sheetName)}" data-album="${encodeURIComponent(album.rawName)}" width="120" height="120" /><span>${album.rawName}</span>`;
       btn.addEventListener("click", () => {
+        if (state.selectedAlbumIndex === index) return;
         state.selectedAlbumIndex = index;
-        renderArtist(sheetName);
+        updateCarouselSelection(carousel, index);
+        renderAlbumDetail(sheetName, artist, sortedAlbums[index]);
       });
       carousel.appendChild(btn);
     });
     hydrateImages(carousel);
+    scheduleCarouselHeightSync(carousel);
 
     renderAlbumDetail(sheetName, artist, selectedAlbum);
   }
@@ -251,26 +346,21 @@
     }
 
     detail.innerHTML = `
-      <div class="album-detail-header">
-        <img id="detail-cover" alt="" width="160" height="160" />
-        <div>
-          <h2>${album.rawName}</h2>
-          <p class="section-title" style="margin:0;color:var(--text-muted)">${t("evaluationSection", state.lang)}</p>
-        </div>
-      </div>
       <div class="charts-grid">
         <div class="chart-card chart-radar-wrap">
           <h3>${t("radarChart", state.lang)}</h3>
           <div class="evaluator-toggles" id="evaluator-toggles"></div>
           <div class="chart-canvas-wrap"><canvas id="radar-canvas"></canvas></div>
         </div>
-        <div class="chart-card">
-          <h3>${t("bestTracks", state.lang)}</h3>
-          <div id="best-tracks-chart"></div>
-        </div>
-        <div class="chart-card">
-          <h3>${t("worstTracks", state.lang)}</h3>
-          <div id="worst-tracks-chart"></div>
+        <div class="chart-tracks-sidebar">
+          <div class="chart-card">
+            <h3>${t("bestTracks", state.lang)}</h3>
+            <div id="best-tracks-chart"></div>
+          </div>
+          <div class="chart-card">
+            <h3>${t("worstTracks", state.lang)}</h3>
+            <div id="worst-tracks-chart"></div>
+          </div>
         </div>
       </div>
       <section class="comments-section">
@@ -278,9 +368,6 @@
         <div id="comments-threads"></div>
       </section>
     `;
-
-    const coverImg = document.getElementById("detail-cover");
-    renderAlbumCover(coverImg, sheetName, album);
 
     const toggles = document.getElementById("evaluator-toggles");
     artist.evaluators.forEach((ev, i) => {
@@ -310,7 +397,13 @@
   function redrawRadar(artist, album) {
     const canvas = document.getElementById("radar-canvas");
     if (!canvas) return;
-    window.Charts.drawRadarChart(canvas, artist.numericCategories, artist.evaluators, state.selectedEvaluators, album);
+    window.Charts.drawRadarChart(
+      canvas,
+      artist.numericCategoryDetails || artist.numericCategories.map((name) => ({ name, description: "" })),
+      artist.evaluators,
+      state.selectedEvaluators,
+      album
+    );
   }
 
   function renderComments(album) {
@@ -368,7 +461,7 @@
     try {
       if (!window.SheetsAPI || !window.Parser) {
         throw new Error(
-          "App scripts failed to load. Ensure js/sheets.js and js/parser.js are reachable (use make serve, not file://)."
+          "App scripts failed to load. Ensure src/js/sheets.js and src/js/parser.js are reachable (use make serve, not file://)."
         );
       }
       const config = await window.loadConfig();
@@ -407,6 +500,14 @@
     window.location.hash = "#/";
   }
 
+  function resolveArtistSheetName(name) {
+    const artists = state.data.artists;
+    if (artists[name]) return name;
+    const stripped = name.replace(/^Artist:\s*/i, "").trim();
+    if (artists[stripped]) return stripped;
+    return null;
+  }
+
   function route() {
     if (!state.data) return;
     applyLangUi();
@@ -418,8 +519,8 @@
     }
     const match = hash.match(/^#\/artist\/(.+)$/);
     if (match) {
-      const sheetName = decodeURIComponent(match[1]);
-      if (!state.data.artists[sheetName]) {
+      const sheetName = resolveArtistSheetName(decodeURIComponent(match[1]));
+      if (!sheetName) {
         navigateHome();
         return;
       }
@@ -445,8 +546,8 @@
     applyTheme();
     const hash = window.location.hash;
     if (hash.match(/^#\/artist\//)) {
-      const sheetName = decodeURIComponent(hash.replace(/^#\/artist\//, ""));
-      renderArtist(sheetName);
+      const sheetName = resolveArtistSheetName(decodeURIComponent(hash.replace(/^#\/artist\//, "")));
+      if (sheetName) renderArtist(sheetName);
     }
   });
   els.errorRetry.addEventListener("click", () => loadData());

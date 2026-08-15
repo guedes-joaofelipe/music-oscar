@@ -85,9 +85,36 @@ function sortAlbums(albums) {
   });
 }
 
+function albumCategoryRating(album, category, evaluatorNames) {
+  const scores = [];
+  for (const ev of evaluatorNames) {
+    const val = album.evaluations[ev]?.[category];
+    if (typeof val === "number" && Number.isFinite(val)) scores.push(val);
+  }
+  if (scores.length === 0) return null;
+  return scores.reduce((a, b) => a + b, 0) / scores.length;
+}
+
+function albumsByAverageRating(artist, category = null) {
+  const { albums, evaluators, numericCategories } = artist;
+  const evaluatorNames = evaluators.map((e) => e.name);
+
+  return albums
+    .map((album) => ({
+      album,
+      avg: category
+        ? albumCategoryRating(album, category, evaluatorNames)
+        : albumAverageRating(album, numericCategories, evaluatorNames),
+    }))
+    .filter((x) => x.avg !== null)
+    .sort((a, b) => b.avg - a.avg || a.album.rawName.localeCompare(b.album.rawName));
+}
+
 window.Analytics = {
   albumAverageRating,
+  albumCategoryRating,
   computeArtistKpis,
+  albumsByAverageRating,
   aggregateTrackVotes,
   sortAlbums,
   normalizeTrackName,

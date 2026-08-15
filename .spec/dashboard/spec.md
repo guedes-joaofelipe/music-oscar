@@ -16,7 +16,7 @@ This feature is split into focused spec files. Read all before implementing.
 |----------|--------|
 | [data-pipeline.md](data-pipeline.md) | Live sheet sync, `config.yaml`, deployment constraints, errors |
 | [navigation-and-shell.md](navigation-and-shell.md) | Home page, sidebar, i18n, theme toggle |
-| [artist-kpis.md](artist-kpis.md) | Best/Worst album, album count, evaluator count |
+| [artist-kpis.md](artist-kpis.md) | Best/Worst album, album count, evaluator count, album-rating bar chart |
 | [album-carousel.md](album-carousel.md) | Horizontal carousel, cover art, album selection |
 | [evaluation-charts.md](evaluation-charts.md) | Radar chart, best/worst track bar charts |
 | [comments.md](comments.md) | Per-album threaded comments |
