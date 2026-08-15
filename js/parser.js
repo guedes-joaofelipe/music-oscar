@@ -33,12 +33,29 @@ function parseAlbumName(raw) {
   return { name: String(raw).trim(), year: null, raw };
 }
 
+function columnHeader(col) {
+  return (col.label || "").trim();
+}
+
+function isSpuriousColumnHeader(label) {
+  // gviz uses A, B, … AA as id when the sheet cell has no header
+  return /^[A-Z]{1,3}$/.test(label);
+}
+
 function parseArtistTable(table, categories, warnings) {
-  const cols = table.cols.map((c) => c.label || c.id || "");
+  const cols = table.cols.map(columnHeader);
   const evaluators = [];
   for (let i = 0; i < cols.length; i++) {
     const label = cols[i];
-    if (!label || label === "Álbum" || label === "Categoria" || isCommentColumn(label)) continue;
+    if (
+      !label ||
+      label === "Álbum" ||
+      label === "Categoria" ||
+      isCommentColumn(label) ||
+      isSpuriousColumnHeader(label)
+    ) {
+      continue;
+    }
     const commentLabel = cols[i + 1];
     const hasCommentPair = isCommentColumn(commentLabel);
     evaluators.push({
