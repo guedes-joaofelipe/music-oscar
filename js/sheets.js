@@ -25,18 +25,50 @@ async function fetchSheetTable(spreadsheetId, sheetName) {
   return parseGvizResponse(text);
 }
 
+/** List root-level .html tab names from a Google Sheets zip export (no JSZip). */
+function listSheetNamesFromZip(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  const len = arrayBuffer.byteLength;
+  let eocd = -1;
+  for (let i = len - 22; i >= 0 && i >= len - 65557; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("Invalid zip archive from sheet export");
+
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const names = [];
+  let p = cdOffset;
+
+  while (p < eocd) {
+    if (view.getUint32(p, true) !== 0x02014b50) break;
+    const nameLen = view.getUint16(p + 28, true);
+    const extraLen = view.getUint16(p + 30, true);
+    const commentLen = view.getUint16(p + 32, true);
+    const nameBytes = new Uint8Array(arrayBuffer, p + 46, nameLen);
+    const name = new TextDecoder().decode(nameBytes);
+    if (
+      name.endsWith(".html") &&
+      !name.includes("/") &&
+      name !== "Categories.html"
+    ) {
+      names.push(name.replace(/\.html$/, ""));
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+
+  if (!names.length) throw new Error("No artist sheets found in spreadsheet export");
+  return names.sort((a, b) => a.localeCompare(b));
+}
+
 async function discoverSheetNames(spreadsheetId) {
   const exportUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=zip`;
   const response = await fetch(exportUrl);
-  if (!response.ok) throw new Error("Failed to discover sheet tabs");
-  const zip = await JSZip.loadAsync(await response.arrayBuffer());
-  const names = [];
-  zip.forEach((relativePath, file) => {
-    if (!file.dir && relativePath.endsWith(".html") && relativePath !== "Categories.html") {
-      names.push(relativePath.replace(/\.html$/, ""));
-    }
-  });
-  return names.sort((a, b) => a.localeCompare(b));
+  if (!response.ok) throw new Error(`Failed to discover sheet tabs (${response.status})`);
+  const buffer = await response.arrayBuffer();
+  return listSheetNamesFromZip(buffer);
 }
 
 async function loadAllSheetData(spreadsheetId) {
@@ -57,4 +89,5 @@ window.SheetsAPI = {
   discoverSheetNames,
   loadAllSheetData,
   parseGvizResponse,
+  listSheetNamesFromZip,
 };

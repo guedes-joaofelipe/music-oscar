@@ -8,7 +8,7 @@ A read-only dashboard for exploring personal music album evaluations, synced liv
 make serve
 ```
 
-Open [http://localhost:8080](http://localhost:8080) and use `index.html` at the site root.
+Open [http://localhost:8080](http://localhost:8080). **Do not** open `index.html` directly from the filesystem (`file://`) — use the local server so config and Google Sheets can load.
 
 ## Configuration
 

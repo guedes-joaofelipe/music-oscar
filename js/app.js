@@ -374,9 +374,16 @@
       route();
     } catch (err) {
       console.error(err);
-      const msg = err.message?.includes("fetch") || err.message?.includes("Sheet")
-        ? t("errorSheetPrivate", state.lang)
-        : t("errorGeneric", state.lang);
+      const detail = err?.message || String(err);
+      const msg =
+        detail.includes("file://") || detail.includes("make serve")
+          ? detail
+          : detail.includes("fetch") ||
+              detail.includes("Sheet") ||
+              detail.includes("sheet") ||
+              detail.includes("config")
+            ? `${t("errorSheetPrivate", state.lang)}\n\n${detail}`
+            : `${t("errorGeneric", state.lang)}\n\n${detail}`;
       showError(msg);
     }
   }
