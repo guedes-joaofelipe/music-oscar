@@ -101,6 +101,11 @@ body {
   text-align: center;
 }
 
+.error-card h1 {
+  font-family: var(--font-display);
+  margin: 0 0 12px;
+}
+
 .error-card p {
   color: var(--text-muted);
   margin: 0 0 20px;
