@@ -15,3 +15,5 @@ async function loadConfig() {
   if (!idMatch) throw new Error("Invalid Google Sheet URL in config.yaml");
   return { spreadsheetId: idMatch[1], url };
 }
+
+window.loadConfig = loadConfig;

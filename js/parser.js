@@ -1,7 +1,14 @@
-const { cellValue, TEXT_CATEGORY_NAMES } = window.SheetsAPI;
+function cellValue(cell) {
+  return window.SheetsAPI.cellValue(cell);
+}
+
+function isTextCategory(name) {
+  return window.SheetsAPI.TEXT_CATEGORY_NAMES.has(name);
+}
 
 function isCommentColumn(label) {
-  return label && /^Comentários?\s/i.test(label) || label?.toLowerCase().startsWith("comentários");
+  if (!label) return false;
+  return /^Comentários?\s/i.test(label) || label.toLowerCase().startsWith("comentários");
 }
 
 function parseCategoriesTable(table) {
@@ -9,7 +16,7 @@ function parseCategoriesTable(table) {
   for (const row of table.rows) {
     const name = cellValue(row.c[0]);
     if (!name || name === "Categoria") continue;
-    const isText = TEXT_CATEGORY_NAMES.has(name);
+    const isText = isTextCategory(name);
     categories.push({
       name,
       type: isText ? "text" : "numeric",
@@ -68,7 +75,7 @@ function parseArtistTable(table, categories, warnings) {
     if (!current) continue;
 
     const catMeta = categories.find((c) => c.name === category);
-    const isTextCat = catMeta?.type === "text" || TEXT_CATEGORY_NAMES.has(category);
+    const isTextCat = catMeta?.type === "text" || isTextCategory(category);
 
     for (const ev of evaluators) {
       const ratingVal = cellValue(row.c[ev.ratingIndex]);

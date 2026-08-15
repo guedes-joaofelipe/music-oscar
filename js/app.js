@@ -138,8 +138,8 @@
   }
 
   async function renderAlbumCover(img, artistSheetName, album) {
-    const url = await Covers.resolveCoverUrl(artistSheetName, album);
-    Covers.applyCoverToImg(img, url);
+    const url = await window.Covers.resolveCoverUrl(artistSheetName, album);
+    window.Covers.applyCoverToImg(img, url);
   }
 
   function buildKpiAlbumHtml(album, artistSheetName) {
@@ -159,7 +159,7 @@
       const artist = state.data.artists[artistSheetName];
       const album = artist?.albums.find((a) => a.rawName === albumRaw);
       if (album) await renderAlbumCover(img, artistSheetName, album);
-      else img.src = Covers.placeholderSvg();
+      else img.src = window.Covers.placeholderSvg();
     }
   }
 
@@ -174,11 +174,11 @@
     els.viewArtist.hidden = false;
     renderNav(sheetName);
 
-    const sortedAlbums = Analytics.sortAlbums(artist.albums);
+    const sortedAlbums = window.Analytics.sortAlbums(artist.albums);
     artist.sortedAlbums = sortedAlbums;
     if (state.selectedAlbumIndex >= sortedAlbums.length) state.selectedAlbumIndex = 0;
 
-    const kpis = Analytics.computeArtistKpis({ ...artist, albums: sortedAlbums });
+    const kpis = window.Analytics.computeArtistKpis({ ...artist, albums: sortedAlbums });
     const selectedAlbum = sortedAlbums[state.selectedAlbumIndex];
 
     state.selectedEvaluators = new Set(artist.evaluators.map((e) => e.name));
@@ -277,7 +277,7 @@
     artist.evaluators.forEach((ev, i) => {
       const label = document.createElement("label");
       label.className = "evaluator-toggle";
-      const color = Charts.EVALUATOR_COLORS[i % Charts.EVALUATOR_COLORS.length];
+      const color = window.Charts.EVALUATOR_COLORS[i % window.Charts.EVALUATOR_COLORS.length];
       label.innerHTML = `<input type="checkbox" checked data-evaluator="${ev.name}" /><span style="color:${color}">${ev.name}</span>`;
       label.querySelector("input").addEventListener("change", (e) => {
         if (e.target.checked) state.selectedEvaluators.add(ev.name);
@@ -290,10 +290,10 @@
     redrawRadar(artist, album);
 
     const evaluatorNames = artist.evaluators.map((e) => e.name);
-    const bestVotes = Analytics.aggregateTrackVotes(album, "Melhor Faixa", evaluatorNames);
-    const worstVotes = Analytics.aggregateTrackVotes(album, "Faixa Mais Fraca", evaluatorNames);
-    Charts.buildBarChart(document.getElementById("best-tracks-chart"), bestVotes, t("noData", state.lang));
-    Charts.buildBarChart(document.getElementById("worst-tracks-chart"), worstVotes, t("noData", state.lang));
+    const bestVotes = window.Analytics.aggregateTrackVotes(album, "Melhor Faixa", evaluatorNames);
+    const worstVotes = window.Analytics.aggregateTrackVotes(album, "Faixa Mais Fraca", evaluatorNames);
+    window.Charts.buildBarChart(document.getElementById("best-tracks-chart"), bestVotes, t("noData", state.lang));
+    window.Charts.buildBarChart(document.getElementById("worst-tracks-chart"), worstVotes, t("noData", state.lang));
 
     renderComments(album);
   }
@@ -301,7 +301,7 @@
   function redrawRadar(artist, album) {
     const canvas = document.getElementById("radar-canvas");
     if (!canvas) return;
-    Charts.drawRadarChart(canvas, artist.numericCategories, artist.evaluators, state.selectedEvaluators, album);
+    window.Charts.drawRadarChart(canvas, artist.numericCategories, artist.evaluators, state.selectedEvaluators, album);
   }
 
   function renderComments(album) {
@@ -357,9 +357,14 @@
     showLoading();
     state.warnings = [];
     try {
-      const config = await loadConfig();
-      const raw = await SheetsAPI.loadAllSheetData(config.spreadsheetId);
-      const parsed = Parser.parseAllData(
+      if (!window.SheetsAPI || !window.Parser) {
+        throw new Error(
+          "App scripts failed to load. Ensure js/sheets.js and js/parser.js are reachable (use make serve, not file://)."
+        );
+      }
+      const config = await window.loadConfig();
+      const raw = await window.SheetsAPI.loadAllSheetData(config.spreadsheetId);
+      const parsed = window.Parser.parseAllData(
         raw.categoriesTable,
         raw.artistSheetNames,
         raw.artistTables,
